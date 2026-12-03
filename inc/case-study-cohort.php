@@ -158,37 +158,10 @@ function jcp_case_study_print_capacity_on_page(): void {
 
 /**
  * Whether desktop exit-intent should load on this request.
+ *
+ * Disabled site-wide — the "BEFORE YOU GO" case-study popup is retired.
  */
 function jcp_case_study_should_load_exit_intent(): bool {
-	if ( is_admin() || wp_is_json_request() ) {
-		return false;
-	}
-	if ( jcp_case_study_is_current_page() ) {
-		return false;
-	}
-	// /job-proof-demo/ (+ /demo child) owns its own state-aware exit intent.
-	if ( function_exists( 'jcp_job_proof_demo_is_current' ) && jcp_job_proof_demo_is_current() ) {
-		return false;
-	}
-	if ( function_exists( 'jcp_job_proof_demo_run_is_current' ) && jcp_job_proof_demo_run_is_current() ) {
-		return false;
-	}
-	$pages = function_exists( 'jcp_core_get_page_detection' ) ? jcp_core_get_page_detection() : [];
-	if ( function_exists( 'jcp_core_is_demo_survey_request' ) && jcp_core_is_demo_survey_request() ) {
-		return false;
-	}
-	if ( function_exists( 'jcp_core_is_demo_run_request' ) && jcp_core_is_demo_run_request() ) {
-		return true;
-	}
-	if ( ! empty( $pages['is_demo'] ) ) {
-		return false;
-	}
-	if ( function_exists( 'jcp_page_current_is_campaign_landing' ) && jcp_page_current_is_campaign_landing() ) {
-		return true;
-	}
-	if ( ! empty( $pages['is_home'] ) ) {
-		return true;
-	}
 	return false;
 }
 
