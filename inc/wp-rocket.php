@@ -99,11 +99,62 @@ function jcp_core_rocket_exclude_js( array $excluded ): array {
 add_filter( 'rocket_exclude_js', 'jcp_core_rocket_exclude_js' );
 
 /**
+ * Keep Remove Unused CSS off the JS phone shell.
+ *
+ * /onboarding/ and /prototype/ render an empty #jcp-app, then jcp-demo.js
+ * injects the phone. Rocket's used-CSS crawl does not keep the rules that
+ * only match that injected DOM (header, home title, and the phone-shell
+ * hides for .right-panel / .demo-container). The cached page then clips
+ * "Check-Ins" on the bezel and stacks the demo column under the phone, so
+ * the download panel drops below the fold.
+ *
+ * @param mixed $value Option value already set by an earlier filter, or null.
+ * @return mixed
+ */
+function jcp_core_rocket_disable_rucss_on_phone_shell( $value ) {
+	if ( is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
+		return $value;
+	}
+	if ( ! function_exists( 'jcp_core_get_page_detection' ) ) {
+		return $value;
+	}
+	$pages = jcp_core_get_page_detection();
+	if ( ! empty( $pages['is_onboarding'] ) || ! empty( $pages['is_prototype'] ) ) {
+		return 0;
+	}
+	return $value;
+}
+add_filter( 'pre_get_rocket_option_remove_unused_css', 'jcp_core_rocket_disable_rucss_on_phone_shell', 20 );
+
+/**
+ * If a used-CSS job is still generated, keep the phone stylesheets whole.
+ *
+ * @param string[] $safelist RUCSS safelist patterns.
+ * @return string[]
+ */
+function jcp_core_rocket_rucss_safelist( array $safelist ): array {
+	$safelist[] = 'themes/jobcapturepro-core/assets/shared/assets/demo.css';
+	$safelist[] = 'themes/jobcapturepro-core/css/pages/demo.css';
+	$safelist[] = 'themes/jobcapturepro-core/css/pages/onboarding.css';
+	$safelist[] = '(.*).app-header';
+	$safelist[] = '(.*).home-title';
+	$safelist[] = '(.*).demo-container';
+	$safelist[] = '(.*).right-panel';
+	$safelist[] = '(.*).tour-dock';
+	$safelist[] = '(.*).org-switcher';
+	$safelist[] = '(.*).notch';
+	$safelist[] = '(.*).modal-overlay';
+	$safelist[] = '(.*).demo-publish-overlay';
+	return array_values( array_unique( $safelist ) );
+}
+add_filter( 'rocket_rucss_safelist', 'jcp_core_rocket_rucss_safelist' );
+
+/**
  * One-shot Rocket cache purge after this compatibility fix lands.
  * Bump $bust when critical front-end assets change and anonymous CSS must refresh.
  */
 function jcp_core_rocket_bust_stale_minify(): void {
-	$bust = '2026-11-05-proof-gap-conversion-rescue-dq80';
+	$bust = '2026-12-04-onboarding-rucss-phone-shell';
 	if ( get_option( 'jcp_core_rocket_bust' ) === $bust ) {
 		return;
 	}
@@ -133,8 +184,20 @@ function jcp_core_rocket_bust_stale_minify(): void {
 				home_url( '/why-we-built-jcp/' ),
 				home_url( '/demo/' ),
 				home_url( '/demo' ),
+				home_url( '/onboarding/' ),
+				home_url( '/onboarding' ),
+				home_url( '/prototype/' ),
+				home_url( '/prototype' ),
 			]
 		);
+	}
+
+	// Drop the broken used-CSS rows so the next anonymous hit is not treeshaken.
+	foreach ( array( '/onboarding/', '/prototype/' ) as $path ) {
+		$post_id = url_to_postid( home_url( $path ) );
+		if ( $post_id ) {
+			clean_post_cache( $post_id );
+		}
 	}
 }
 add_action( 'init', 'jcp_core_rocket_bust_stale_minify', 20 );

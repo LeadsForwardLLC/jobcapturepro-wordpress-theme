@@ -60,7 +60,9 @@ assert_true( str_contains( $handoff, 'scrubHandoffUrlPii(u)' ), 'handoff.js scru
 $scrub_pos = strpos( $handoff, 'scrubHandoffUrlPii(u)' );
 $return_pos = $scrub_pos !== false ? strpos( $handoff, 'return u.toString()', $scrub_pos ) : false;
 assert_true( $scrub_pos !== false && $return_pos !== false && $scrub_pos < $return_pos, 'handoff scrub runs before decorateHref return' );
-assert_true( str_contains( $rocket, 'proof-gap-conversion-rescue-dq80' ), 'Rocket bust bumped for conversion rescue + DQ80' );
+assert_true( str_contains( $rocket, '2026-12-04-onboarding-rucss-phone-shell' ), 'Rocket bust bumped for onboarding phone-shell RUCSS' );
+assert_true( str_contains( $rocket, 'jcp_core_rocket_disable_rucss_on_phone_shell' ), 'RUCSS disabled on phone-shell pages' );
+assert_true( str_contains( $rocket, 'home_url( \'/onboarding/\' )' ), 'onboarding URL included in Rocket file purge' );
 
 if ( $failures > 0 ) {
 	fwrite( STDERR, "\n$failures failure(s)\n" );
