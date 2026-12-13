@@ -102,6 +102,43 @@ HTML;
 add_action( 'wp_head', 'jcp_core_print_url_pii_scrub', -1000 );
 
 /**
+ * Official posthog-js on pages that defer GTM.
+ *
+ * /demo/ and /proof-gap/ strip the GTM PostHog tag until the first tap, so
+ * window.posthog never exists for a visitor who lands from an ad. jcp-posthog.js
+ * then keeps its own cookie id and the alias/identify merge never runs.
+ * Session recording stays off so this does not pull the replay bundle.
+ */
+function jcp_core_print_posthog_snippet(): void {
+	if ( is_admin() ) {
+		return;
+	}
+	if ( ! function_exists( 'jcp_core_should_delay_third_party_analytics' ) || ! jcp_core_should_delay_third_party_analytics() ) {
+		return;
+	}
+	$cfg  = jcp_core_posthog_public_config();
+	$key  = (string) $cfg['apiKey'];
+	$host = (string) $cfg['apiHost'];
+	if ( $key === '' || $host === '' ) {
+		return;
+	}
+	$opts = wp_json_encode(
+		[
+			'api_host'                  => $host,
+			'person_profiles'           => 'identified_only',
+			'capture_pageview'          => true,
+			'autocapture'               => true,
+			'disable_session_recording' => true,
+		]
+	);
+	echo '<script id="jcp-posthog-js">' . "\n";
+	echo '!function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init capture register identify alias get_distinct_id".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);' . "\n";
+	echo 'posthog.init(' . wp_json_encode( $key ) . ',' . $opts . ');' . "\n";
+	echo '</script>' . "\n";
+}
+add_action( 'wp_head', 'jcp_core_print_posthog_snippet', 1 );
+
+/**
  * Keep PostHog config + helper out of Rocket Delay / Exclude minify where possible.
  *
  * @param string[] $excluded Patterns.
@@ -109,6 +146,7 @@ add_action( 'wp_head', 'jcp_core_print_url_pii_scrub', -1000 );
  */
 function jcp_core_posthog_rocket_exclusions( array $excluded ): array {
 	$excluded[] = 'jcp-url-pii-scrub';
+	$excluded[] = 'jcp-posthog-js';
 	$excluded[] = 'jcp-posthog-config';
 	$excluded[] = 'jcp-core-posthog';
 	$excluded[] = 'jcp-posthog.js';

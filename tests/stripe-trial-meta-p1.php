@@ -128,6 +128,10 @@ $picked = jcp_trial_meta_pick_click_ids( [
 ] );
 assert_true( ! isset( $picked['fbc'] ), 'rejects non-plausible click timestamps' );
 
+assert_true( jcp_trial_meta_normalize_phone( '(941) 941-9506' ) === '19419419506', '10-digit phone gains country code 1' );
+assert_true( jcp_trial_meta_normalize_phone( '+1 941-941-9506' ) === '19419419506', 'formatted phone collapses to digits' );
+assert_true( jcp_trial_meta_normalize_phone( 'no digits' ) === '', 'phone with no digits is omitted' );
+
 // --- Delayed QA vs paid attribution semantics (decision layer) ---
 assert_true(
 	jcp_is_qa_traffic( [ 'qa_trace_id' => 'audit_resume_mid' ] ),

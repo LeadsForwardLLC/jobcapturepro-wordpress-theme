@@ -82,6 +82,22 @@ function jcp_trial_meta_fbp_is_valid( string $fbp ): bool {
 /**
  * Validate Meta _fbc cookie value (fb.<subdomain_index>.<click_time>.<fbclid>).
  */
+/**
+ * Digits-only phone with a country code, the form Meta hashes for user_data.ph.
+ * A 10-digit US number gets a leading 1. Empty when the input has no digits.
+ */
+function jcp_trial_meta_normalize_phone( string $phone ): string {
+	$digits = preg_replace( '/\D+/', '', $phone );
+	$digits = is_string( $digits ) ? $digits : '';
+	if ( $digits === '' ) {
+		return '';
+	}
+	if ( strlen( $digits ) === 10 ) {
+		return '1' . $digits;
+	}
+	return $digits;
+}
+
 function jcp_trial_meta_fbc_is_valid( string $fbc ): bool {
 	$fbc = trim( $fbc );
 	return (bool) preg_match( '/^fb\.\d+\.\d+\.[A-Za-z0-9_-]+$/', $fbc );

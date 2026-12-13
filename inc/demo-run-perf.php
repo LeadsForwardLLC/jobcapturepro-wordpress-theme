@@ -368,15 +368,25 @@ function jcp_core_demo_shell_strip_early_analytics( string $html ): string {
 		'',
 		$html
 	) ?? $html;
-	// PostHog / session replay must not boot during Lighthouse (loads via GTM or direct).
+	// PostHog session replay via GTM must not boot during Lighthouse.
+	// Keep the first-party snippet (id=jcp-posthog-js) so funnel pageviews share
+	// a person with jcp-posthog.js. GTM on these pages is deferred until a tap.
 	$html = preg_replace(
 		'#<script[^>]+src=["\'][^"\']*j\.jobcapturepro\.com[^"\']*["\'][^>]*>\s*</script>#i',
 		'',
 		$html
 	) ?? $html;
-	$html = preg_replace(
+	$html = preg_replace_callback(
 		'#<script[^>]*>[^<]*posthog[^<]*</script>#is',
-		'',
+		static function ( array $match ): string {
+			if ( str_contains( $match[0], 'id="jcp-posthog-js"' ) || str_contains( $match[0], "id='jcp-posthog-js'" ) ) {
+				return $match[0];
+			}
+			if ( str_contains( $match[0], 'id="jcp-posthog-config"' ) || str_contains( $match[0], 'id="jcp-url-pii-scrub"' ) ) {
+				return $match[0];
+			}
+			return '';
+		},
 		$html
 	) ?? $html;
 	$html = preg_replace(

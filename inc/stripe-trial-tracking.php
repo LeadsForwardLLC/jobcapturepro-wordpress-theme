@@ -266,7 +266,7 @@ function jcp_trial_qualify_event( array $event ): array {
  * Retrieve Stripe customer email (and id) via API.
  *
  * @param string $customer_id cus_…
- * @return array{id:string,email:string}|null
+ * @return array{id:string,email:string,phone:string}|null
  */
 function jcp_trial_fetch_stripe_customer( string $customer_id ): ?array {
 	$secret = jcp_trial_secret( 'JCP_STRIPE_SECRET_KEY' );
@@ -293,9 +293,11 @@ function jcp_trial_fetch_stripe_customer( string $customer_id ): ?array {
 	}
 
 	$email = isset( $body['email'] ) ? jcp_trial_normalize_email( (string) $body['email'] ) : '';
+	$phone = isset( $body['phone'] ) ? trim( (string) $body['phone'] ) : '';
 	return [
 		'id'    => (string) ( $body['id'] ?? $customer_id ),
 		'email' => $email,
+		'phone' => $phone,
 	];
 }
 
@@ -1249,6 +1251,11 @@ function jcp_trial_send_meta( object $row, array $trial, array $attr ): array {
 	if ( $email !== '' && is_email( $email ) ) {
 		$user_data['em'] = [ jcp_trial_meta_hash( $email ) ];
 	}
+	$phone_raw = (string) ( $trial['phone'] ?? ( $attr['phone'] ?? '' ) );
+	$phone     = function_exists( 'jcp_trial_meta_normalize_phone' ) ? jcp_trial_meta_normalize_phone( $phone_raw ) : '';
+	if ( $phone !== '' ) {
+		$user_data['ph'] = [ jcp_trial_meta_hash( $phone ) ];
+	}
 	// Prefer persisted valid _fbp/_fbc only; never invent click time from Stripe trial_start.
 	foreach ( jcp_trial_meta_pick_click_ids( $attr ) as $k => $v ) {
 		$user_data[ $k ] = $v;
@@ -1434,14 +1441,25 @@ function jcp_trial_process_qualified( array $event, array $sub ): array {
 	$event_time  = $trial_start > 0 ? $trial_start : $created;
 
 	$email = '';
-	if ( is_array( $customer_ref ) && ! empty( $customer_ref['email'] ) ) {
-		$email = jcp_trial_normalize_email( (string) $customer_ref['email'] );
+	$phone = '';
+	if ( is_array( $customer_ref ) ) {
+		if ( ! empty( $customer_ref['email'] ) ) {
+			$email = jcp_trial_normalize_email( (string) $customer_ref['email'] );
+		}
+		if ( ! empty( $customer_ref['phone'] ) ) {
+			$phone = trim( (string) $customer_ref['phone'] );
+		}
 	}
-	if ( $email === '' && $customer_id !== '' ) {
+	if ( ( $email === '' || $phone === '' ) && $customer_id !== '' ) {
 		$customer = jcp_trial_fetch_stripe_customer( $customer_id );
 		if ( $customer ) {
 			$customer_id = $customer['id'] !== '' ? $customer['id'] : $customer_id;
-			$email       = $customer['email'];
+			if ( $email === '' ) {
+				$email = $customer['email'];
+			}
+			if ( $phone === '' ) {
+				$phone = $customer['phone'];
+			}
 		}
 	}
 
@@ -1457,6 +1475,7 @@ function jcp_trial_process_qualified( array $event, array $sub ): array {
 
 	$trial_payload = [
 		'email'                  => $email,
+		'phone'                  => $phone,
 		'plan'                   => 'scale',
 		'price_lookup_key'       => JCP_TRIAL_PLAN_LOOKUP_KEY,
 		'trial_days'             => JCP_TRIAL_DAYS,
