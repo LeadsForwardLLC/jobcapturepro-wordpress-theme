@@ -69,12 +69,46 @@ function jcp_core_print_posthog_config_head(): void {
 add_action( 'wp_head', 'jcp_core_print_posthog_config_head', 0 );
 
 /**
+ * Strip email and other identity params from the URL before PostHog or the
+ * Meta pixel read location.href. Stash them for the demo script to recover.
+ */
+function jcp_core_print_url_pii_scrub(): void {
+	if ( is_admin() ) {
+		return;
+	}
+	echo <<<'HTML'
+<script id="jcp-url-pii-scrub">
+(function () {
+  try {
+    var u = new URL(location.href);
+    var keys = ['email', 'first_name', 'last_name', 'name', 'full_name', 'fullName', 'phone', 'mobile', 'mobile_phone'];
+    var found = {};
+    var dirty = false;
+    keys.forEach(function (k) {
+      if (!u.searchParams.has(k)) return;
+      found[k] = u.searchParams.get(k) || '';
+      u.searchParams.delete(k);
+      dirty = true;
+    });
+    if (!dirty) return;
+    try { sessionStorage.setItem('jcp_url_pii', JSON.stringify(found)); } catch (e) {}
+    history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+  } catch (e2) {}
+})();
+</script>
+HTML;
+	echo "\n";
+}
+add_action( 'wp_head', 'jcp_core_print_url_pii_scrub', -1000 );
+
+/**
  * Keep PostHog config + helper out of Rocket Delay / Exclude minify where possible.
  *
  * @param string[] $excluded Patterns.
  * @return string[]
  */
 function jcp_core_posthog_rocket_exclusions( array $excluded ): array {
+	$excluded[] = 'jcp-url-pii-scrub';
 	$excluded[] = 'jcp-posthog-config';
 	$excluded[] = 'jcp-core-posthog';
 	$excluded[] = 'jcp-posthog.js';

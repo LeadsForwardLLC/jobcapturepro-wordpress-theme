@@ -177,7 +177,65 @@ function jcp_is_qa_traffic( array $params ): bool {
 		return true;
 	}
 	$utm = isset( $params['utm_source'] ) ? strtolower( trim( (string) $params['utm_source'] ) ) : '';
-	return $utm === 'qa';
+	if ( $utm === 'qa' ) {
+		return true;
+	}
+	$email = '';
+	foreach ( [ 'email', 'Email' ] as $email_key ) {
+		if ( ! empty( $params[ $email_key ] ) && is_scalar( $params[ $email_key ] ) ) {
+			$email = (string) $params[ $email_key ];
+			break;
+		}
+	}
+	return $email !== '' && jcp_email_is_internal_or_test( $email, $params );
+}
+
+/**
+ * Disposable, test, and internal addresses that must not enter production GHL.
+ *
+ * allow_internal=1 (or true) skips only jobcapturepro.com / leadsforward.com.
+ * Mailinator, example.com, asdf*.com, test*@, and qa+*@ still count.
+ *
+ * @param array<string, mixed> $params Request params (for allow_internal).
+ */
+function jcp_email_is_internal_or_test( string $email, array $params = [] ): bool {
+	$email = strtolower( trim( $email ) );
+	$at    = strrpos( $email, '@' );
+	if ( $at === false || $at < 1 ) {
+		return false;
+	}
+	$local  = substr( $email, 0, $at );
+	$domain = substr( $email, $at + 1 );
+	if ( $domain === '' || ! str_contains( $domain, '.' ) ) {
+		return false;
+	}
+	if ( str_starts_with( $local, 'qa+' ) || str_starts_with( $local, 'test' ) ) {
+		return true;
+	}
+	$deny = [ 'mailinator.com', 'test.com', 'testing.com', 'example.com', 'example.org', 'example.net' ];
+	foreach ( $deny as $denied ) {
+		if ( $domain === $denied || str_ends_with( $domain, '.' . $denied ) ) {
+			return true;
+		}
+	}
+	if ( preg_match( '/^asdf.*\.com$/', $domain ) ) {
+		return true;
+	}
+	$allow = false;
+	if ( isset( $params['allow_internal'] ) ) {
+		$flag  = $params['allow_internal'];
+		$allow = $flag === true || $flag === 1 || $flag === '1' || $flag === 'true';
+	}
+	if ( $allow ) {
+		return false;
+	}
+	$internal = [ 'jobcapturepro.com', 'leadsforward.com' ];
+	foreach ( $internal as $owned ) {
+		if ( $domain === $owned || str_ends_with( $domain, '.' . $owned ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**

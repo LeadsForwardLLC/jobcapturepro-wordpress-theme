@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 $root = dirname( __DIR__ );
 $js   = file_get_contents( $root . '/assets/js/pages/proof-gap.js' );
+$survey = file_get_contents( $root . '/assets/js/pages/survey.js' );
+$job_proof = file_get_contents( $root . '/assets/js/pages/job-proof-demo.js' );
 $handoff = file_get_contents( $root . '/assets/js/core/jcp-onboarding-handoff.js' );
 $rocket  = file_get_contents( $root . '/inc/wp-rocket.php' );
 
@@ -51,6 +53,12 @@ assert_true( str_contains( $js, 'max-age=604800' ), 'prefill cookie expires in 7
 assert_true( str_contains( $js, 'weekly_job_volume' ), 'survey weekly volume rides in prefill cookie' );
 assert_true( str_contains( $js, 'photo_workflow' ), 'survey workflow rides in prefill cookie' );
 assert_true( str_contains( $js, 'marketing_usage' ), 'survey marketing usage rides in prefill cookie' );
+assert_true( str_contains( $js, 'applyPhotosDeepLink' ), 'proof-gap reads ?photos= deep link' );
+assert_true( str_contains( $js, 'jobber' ), 'proof-gap accepts jobber photo workflow' );
+assert_true( $survey !== false && ! str_contains( $survey, "searchParams.set('email'" ), 'demo survey does not put email in the URL' );
+assert_true( $job_proof !== false && ! str_contains( $job_proof, "searchParams.set('email'" ), 'job-proof demo does not put email in the URL' );
+assert_true( str_contains( $handoff, 'rememberOptIn' ), 'handoff remembers the latest opt-in email' );
+assert_true( str_contains( $handoff, 'jcp_latest_optin' ), 'handoff prefers the session opt-in over a stale demoUser' );
 
 // Shared handoff decorator must scrub AFTER merge (decorateAll / click capture).
 assert_true( str_contains( $handoff, 'HANDOFF_URL_PII_KEYS' ), 'handoff.js lists PII keys' );

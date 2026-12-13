@@ -460,18 +460,14 @@
     const url = new URL(getDemoRunBase());
     url.searchParams.set('mode', 'run');
     const source = storedUser && typeof storedUser === 'object' ? storedUser : getFormSnapshot();
-    const firstName = (source.firstName || '').trim();
-    const lastName = (source.lastName || '').trim();
     const business = (source.businessName || '').trim();
     const niche = resolveNicheFromSource(source);
-    const email = (source.email || '').trim();
-    if (firstName) url.searchParams.set('name', firstName);
-    if (lastName) url.searchParams.set('last_name', lastName);
+    // Email and name stay in demoUser / sessionStorage. They must not land in
+    // the address bar, PostHog $current_url, or the Meta pixel PageView URL.
     if (business && business.toLowerCase() !== 'your business') {
       url.searchParams.set('business', business);
     }
     if (niche) url.searchParams.set('niche', niche);
-    if (email) url.searchParams.set('email', email);
 
     // Preserve paid attribution into ?mode=run (URL + stored first-touch payload).
     const attrKeys = [
@@ -970,13 +966,24 @@
   };
 
 
-  const deriveFirstName = () => {
-    const named = getValue('firstName');
-    if (named) return named;
-    const email = getValue('email');
-    const local = (email.split('@')[0] || '').replace(/[._-]+/g, ' ').trim();
-    if (!local) return 'there';
-    return local.split(' ').filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  const deriveFirstName = () => getValue('firstName');
+
+  const identifyLead = (email) => {
+    const address = String(email || '').trim();
+    if (!address) return;
+    try {
+      if (window.JCPPostHog && typeof window.JCPPostHog.identify === 'function') {
+        window.JCPPostHog.identify(address, { email: address });
+      }
+    } catch (eId) {}
+  };
+
+  const rememberOptIn = (user) => {
+    try {
+      if (window.JCPOnboardingHandoff && typeof window.JCPOnboardingHandoff.rememberOptIn === 'function') {
+        window.JCPOnboardingHandoff.rememberOptIn(user);
+      }
+    } catch (eMem) {}
   };
 
   const resolveBusinessName = () => {
@@ -1161,7 +1168,8 @@
       .map((input) => input.value);
     const restUrl = (typeof window.JCP_DEMO_SURVEY !== 'undefined' && window.JCP_DEMO_SURVEY.rest_url) || `${baseUrl}/wp-json/jcp/v1/demo-survey-submit`;
     pushDemoOptInDataLayer();
-    const firstName = getValue('firstName') || deriveFirstName();
+    identifyLead(getValue('email'));
+    const firstName = getValue('firstName');
     try {
       await Promise.race([
         fetch(restUrl, {
@@ -1246,6 +1254,7 @@
     const businessName = enteredBusiness || resolveBusinessName();
     const niche = getBusinessTypeValue();
     const referralSource = getReferralSourceValue();
+    const optedInAt = Date.now();
     localStorage.setItem('demoUser', JSON.stringify({
       businessName,
       niche,
@@ -1256,7 +1265,19 @@
       phone: getValue('phone'),
       referralSource,
       businessNameProvided: Boolean(enteredBusiness),
+      optedInAt,
+      source: 'demo',
     }));
+    rememberOptIn({
+      email,
+      firstName,
+      lastName,
+      businessName: enteredBusiness,
+      niche,
+      phone: getValue('phone'),
+      optedInAt,
+      source: 'demo',
+    });
     saveSurveyPrefillForEarlyAccess();
     clearSurveyProgress();
 
@@ -1267,7 +1288,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            first_name: firstName || deriveFirstName(),
+            first_name: firstName,
             last_name: lastName,
             email,
             phone: getValue('phone'),

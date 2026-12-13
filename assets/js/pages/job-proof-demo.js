@@ -382,12 +382,9 @@
       u.searchParams.set(k, val);
     });
     if (!u.searchParams.get('lp_variant')) u.searchParams.set('lp_variant', LP_VARIANT);
-    if (state.email && !u.searchParams.get('email')) u.searchParams.set('email', state.email);
     if (state.niche && !u.searchParams.get('industryId') && !u.searchParams.get('niche')) {
       u.searchParams.set('niche', state.niche);
     }
-    var first = deriveFirstName(state.email);
-    if (first && !u.searchParams.get('first_name')) u.searchParams.set('first_name', first);
     if (window.JCPOnboardingHandoff && typeof window.JCPOnboardingHandoff.decorateHref === 'function') {
       return window.JCPOnboardingHandoff.decorateHref(u.toString(), {}, surface) || u.toString();
     }
@@ -405,11 +402,8 @@
     });
   }
 
-  function deriveFirstName(email) {
-    var local = String(email || '').split('@')[0] || '';
-    local = local.replace(/[._-]+/g, ' ').trim();
-    if (!local) return 'there';
-    return local.charAt(0).toUpperCase() + local.slice(1, 40);
+  function deriveFirstName() {
+    return '';
   }
 
   function normalizeNiche(raw) {
@@ -797,20 +791,31 @@
         })
       );
     } catch (e) {}
+    var optedInAt = Date.now();
+    var record = {
+      email: email,
+      niche: trade,
+      firstName: '',
+      lastName: '',
+      businessName: '',
+      goals: [],
+      nicheLabel: state.nicheLabel,
+      optedInAt: optedInAt,
+      source: 'job_proof_demo',
+    };
     try {
-      localStorage.setItem(
-        'demoUser',
-        JSON.stringify({
-          email: email,
-          niche: trade,
-          firstName: deriveFirstName(email),
-          businessName: '',
-          goals: [],
-          nicheLabel: state.nicheLabel,
-          source: 'job_proof_demo',
-        })
-      );
+      localStorage.setItem('demoUser', JSON.stringify(record));
     } catch (e2) {}
+    try {
+      if (window.JCPPostHog && typeof window.JCPPostHog.identify === 'function') {
+        window.JCPPostHog.identify(email, { email: email });
+      }
+    } catch (eId) {}
+    try {
+      if (window.JCPOnboardingHandoff && typeof window.JCPOnboardingHandoff.rememberOptIn === 'function') {
+        window.JCPOnboardingHandoff.rememberOptIn(record);
+      }
+    } catch (eMem) {}
   }
 
   function goToPersonalizedDemo() {

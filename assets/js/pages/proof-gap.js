@@ -910,6 +910,34 @@
     catch (e) { return ''; }
   }
 
+  var PHOTOS_DEEP_LINK = {
+    companycam: 'companycam',
+    company_cam: 'companycam',
+    housecall_pro: 'housecall_pro',
+    housecallpro: 'housecall_pro',
+    hcp: 'housecall_pro',
+    jobber: 'jobber',
+  };
+
+  var PHOTOS_HEADLINES = {
+    companycam: 'Already using CompanyCam?',
+    housecall_pro: 'Already using Housecall Pro?',
+    jobber: 'Already using Jobber?',
+  };
+
+  function applyPhotosDeepLink() {
+    var raw = String(readUrlParam('photos') || '').toLowerCase().replace(/[\s-]+/g, '_');
+    var key = PHOTOS_DEEP_LINK[raw] || '';
+    if (!key) return;
+    var workflows = boot.workflows || {};
+    if (!workflows[key]) return;
+    state.current_workflow = key;
+    state.photos_prefill = key;
+    saveState();
+    var title = document.getElementById('pg-workflow-title');
+    if (title && PHOTOS_HEADLINES[key]) title.textContent = PHOTOS_HEADLINES[key];
+  }
+
   function initCreativeConcept() {
     var fromUrl = readUrlParam('creative_concept');
     var concept = 'default';
@@ -1744,7 +1772,7 @@
         try {
           persistPrefillCookie({
             email: state.email,
-            firstName: deriveFirstName(state.email),
+            firstName: '',
             niche: state.trade || '',
             trade: state.trade || '',
             industry: mapTradeToIndustry(state.trade) || '',
@@ -1828,22 +1856,22 @@
     } catch (err) {}
   }
 
-  function deriveFirstName(email) {
-    var local = String(email || '').split('@')[0] || 'there';
-    return local.replace(/[._-]+/g, ' ').trim().slice(0, 40) || 'there';
-  }
-
   function persistDemoUser(email) {
     try {
       var industry = mapTradeToIndustry(state.trade);
       var user = {
-        email: email, firstName: deriveFirstName(email), lastName: '', businessName: '',
+        email: email, firstName: '', lastName: '', businessName: '', optedInAt: Date.now(), source: 'proof_gap_survey',
         phone: '', goals: [], niche: industry || state.trade || '', industry: industry,
         trade: state.trade || '', source: 'proof_gap_survey',
       };
       if (state.other_trade_text) user.other_trade_text = state.other_trade_text;
       if (state.other_workflow_text) user.other_workflow_text = state.other_workflow_text;
       localStorage.setItem('demoUser', JSON.stringify(user));
+      try {
+        if (window.JCPOnboardingHandoff && typeof window.JCPOnboardingHandoff.rememberOptIn === 'function') {
+          window.JCPOnboardingHandoff.rememberOptIn(user);
+        }
+      } catch (eMem) {}
       // Cross-subdomain prefill for app onboarding — keep email out of the CTA href
       // so Meta autocapture / referrers / history do not store PII in query strings.
       persistPrefillCookie(user);
@@ -2003,6 +2031,11 @@
     if (attr._fbc) body._fbc = attr._fbc;
     if (attr.qa_trace_id) body.qa_trace_id = attr.qa_trace_id;
     if (attr.first_touch_timestamp) body.first_touch_timestamp = attr.first_touch_timestamp;
+    try {
+      if (window.JCPPostHog && typeof window.JCPPostHog.identify === 'function') {
+        window.JCPPostHog.identify(email, { email: email });
+      }
+    } catch (eIdentify) {}
     var phIdBody = resolvePhDistinctId(attr);
     if (phIdBody) body.ph_distinct_id = phIdBody;
     if (state.other_trade_text) body.other_trade_text = state.other_trade_text;
@@ -2349,6 +2382,7 @@
 
     bind();
     bindDirectTrialLinks();
+    applyPhotosDeepLink();
     initChoices();
 
     var startState = IS_DIRECT_ENTRY ? 'welcome_direct' : 'welcome';

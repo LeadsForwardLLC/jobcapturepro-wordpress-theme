@@ -514,19 +514,15 @@ function getDemoContactPayload() {
       : {};
     const company = String(user.businessName || '').trim();
     const email = String(user.email).trim();
-    let firstName = String(user.firstName || '').trim();
-    if (!firstName) {
-      const local = email.split('@')[0] || '';
-      firstName = local || 'there';
-    }
+    const firstName = String(user.firstName || '').trim();
     const payload = {
       email,
-      first_name: firstName,
       last_name: String(user.lastName || '').trim(),
       business_type: String(user.niche || '').trim(),
       demo_goals: Array.isArray(user.goals) ? user.goals : undefined,
       ...attribution,
     };
+    if (firstName && firstName.toLowerCase() !== 'there') payload.first_name = firstName;
     if (!isPlaceholderDemoBusiness(company)) {
       payload.company = company;
     }
@@ -679,15 +675,40 @@ function jcpDemoPushDataLayerAlias(eventType, stepNumber, metadata) {
   }
 }
 
+function readStashedUrlPii() {
+  try {
+    const raw = sessionStorage.getItem('jcp_url_pii');
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
 // Optional URL params for email links: ?mode=run&name=Jane&business=ABC+Plumbing&niche=plumbing
+// Email/name are read once, then stripped from the address bar before analytics.
 function getDemoUserFromUrl() {
   try {
     const params = new URLSearchParams(window.location.search);
-    const name = params.get('name') || params.get('first_name');
-    const lastName = params.get('last_name');
+    const stashed = readStashedUrlPii();
+    const name = params.get('name') || params.get('first_name') || stashed.name || stashed.first_name || '';
+    const lastName = params.get('last_name') || stashed.last_name || '';
     const business = params.get('business') || params.get('company');
     const niche = params.get('niche') || params.get('business_type');
-    const email = params.get('email');
+    const email = params.get('email') || stashed.email || '';
+    const piiKeys = ['email', 'first_name', 'last_name', 'name', 'full_name', 'fullName', 'phone', 'mobile', 'mobile_phone'];
+    let dirty = false;
+    piiKeys.forEach((key) => {
+      if (params.has(key)) {
+        params.delete(key);
+        dirty = true;
+      }
+    });
+    if (dirty) {
+      const next = params.toString();
+      history.replaceState(history.state, '', location.pathname + (next ? '?' + next : '') + location.hash);
+    }
     if (name || lastName || business || niche || email) {
       return {
         firstName: decodeURIComponent(name || '').trim(),
@@ -3661,9 +3682,16 @@ function syncStep3GuidedAnchor() {
   }
   tour.anchors.step3 = state.photoCount >= 1 ? '#submit-btn' : '#uploadBtnCamera';
   if (tour.stepKey === 'step3' && !document.body.classList.contains('jcp-processing-open')) {
+    if (state.photoCount >= 1) setMobileGuideCollapsed(false);
     applyFocalPoint();
     positionMobileSpotlight();
     updateTourFloating();
+    if (state.photoCount >= 1) {
+      requestAnimationFrame(() => {
+        const btn = document.getElementById('submit-btn');
+        if (btn) scrollGuidedControlIntoView(btn, 16);
+      });
+    }
   }
 }
 
@@ -5458,11 +5486,7 @@ function enrichContactWithPhone(phone, firstNameOverride) {
   const surveyUrl =
     (window.JCP_DEMO_SURVEY && window.JCP_DEMO_SURVEY.rest_url) ||
     `${(window.JCP_CONFIG && window.JCP_CONFIG.baseUrl) || window.location.origin}/wp-json/jcp/v1/demo-survey-submit`;
-  let firstName = String(firstNameOverride || demoUser.firstName || '').trim();
-  if (!firstName) {
-    const local = String(email).split('@')[0] || '';
-    firstName = local || 'there';
-  }
+  const firstName = String(firstNameOverride || demoUser.firstName || '').trim();
   const attr =
     window.JCPLeadAttribution && typeof window.JCPLeadAttribution.getPayload === 'function'
       ? window.JCPLeadAttribution.getPayload() || {}
@@ -5699,6 +5723,16 @@ function scrollGuidedControlIntoView(target, extraGap = 10) {
     scrollParent.scrollTop += targetRect.bottom - maxVisibleBottom;
   } else if (targetRect.top < parentRect.top + 8) {
     scrollParent.scrollTop += targetRect.top - parentRect.top - 8;
+  }
+
+  // The phone frame clips even when the inner content-area doesn't scroll.
+  const screen = document.querySelector('.iphone-frame .screen');
+  if (screen && screen !== scrollParent) {
+    const after = target.getBoundingClientRect();
+    const screenBottom = Math.min(screen.getBoundingClientRect().bottom, getMobileStepperTop()) - extraGap;
+    if (after.bottom > screenBottom) {
+      screen.scrollTop += after.bottom - screenBottom;
+    }
   }
 }
 

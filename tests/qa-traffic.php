@@ -77,6 +77,26 @@ assert_true( ! jcp_is_qa_traffic( [] ), 'Empty attribution is NOT QA' );
 assert_true( ! jcp_is_qa_traffic( [ 'qa_trace_id' => '' ] ), 'Empty qa_trace_id is NOT QA' );
 assert_true( ! jcp_is_qa_traffic( [ 'qa_trace_id' => '   ' ] ), 'Whitespace qa_trace_id is NOT QA' );
 
+// --- Internal / disposable signup addresses ---
+assert_true( jcp_is_qa_traffic( [ 'email' => 'user@mailinator.com' ] ), 'mailinator.com is QA' );
+assert_true( jcp_is_qa_traffic( [ 'email' => 'a@test.com' ] ), 'test.com is QA' );
+assert_true( jcp_is_qa_traffic( [ 'email' => 'a@testing.com' ] ), 'testing.com is QA' );
+assert_true( jcp_is_qa_traffic( [ 'email' => 'a@asdf123.com' ] ), 'asdf*.com is QA' );
+assert_true( jcp_is_qa_traffic( [ 'email' => 'a@example.com' ] ), 'example.com is QA' );
+assert_true( jcp_is_qa_traffic( [ 'email' => 'qa+demo@gmail.com' ] ), 'qa+ local-part is QA' );
+assert_true( jcp_is_qa_traffic( [ 'email' => 'test1@gmail.com' ] ), 'test* local-part is QA' );
+assert_true( jcp_is_qa_traffic( [ 'email' => 'trevor@jobcapturepro.com' ] ), 'jobcapturepro.com is QA' );
+assert_true( jcp_is_qa_traffic( [ 'email' => 'alex@leadsforward.com' ] ), 'leadsforward.com is QA' );
+assert_true( ! jcp_is_qa_traffic( [
+	'email'          => 'trevor@jobcapturepro.com',
+	'allow_internal' => '1',
+] ), 'allow_internal skips company domains' );
+assert_true( jcp_is_qa_traffic( [
+	'email'          => 'user@mailinator.com',
+	'allow_internal' => '1',
+] ), 'allow_internal does not skip mailinator' );
+assert_true( ! jcp_is_qa_traffic( [ 'email' => 'oaktreedesignworx@gmail.com' ] ), 'Real contractor email is NOT QA' );
+
 // --- Meta skip / finalize semantics ---
 assert_true( test_trial_is_qa_attr( [ 'qa_trace_id' => 'audit_resume_mid' ] ), 'Trial attr audit_resume_mid skips Meta' );
 assert_true( ! test_trial_is_qa_attr( [ 'utm_source' => 'fb' ] ), 'Paid fb trial does not skip Meta' );

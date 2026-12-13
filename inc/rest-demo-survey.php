@@ -34,7 +34,7 @@ function jcp_core_register_demo_survey_rest_routes(): void {
         'callback'            => 'jcp_core_demo_survey_submit_handler',
         'args'                => [
             'first_name'     => [
-                'required'          => true,
+                'required'          => false,
                 'type'              => 'string',
                 'sanitize_callback'  => 'sanitize_text_field',
             ],
@@ -110,7 +110,7 @@ function jcp_core_register_demo_survey_rest_routes(): void {
         'callback'            => 'jcp_core_demo_viewed_submit_handler',
         'args'                => [
             'first_name' => [
-                'required'          => true,
+                'required'          => false,
                 'type'              => 'string',
                 'sanitize_callback' => 'sanitize_text_field',
             ],
@@ -442,6 +442,27 @@ function jcp_demo_resolve_business_niche( string $raw, string $other_text = '' )
 }
 
 /**
+ * True when a first name was invented from the email local-part or the "there" placeholder.
+ * A name the visitor actually typed (and that is not the mailbox name) is kept.
+ */
+function jcp_demo_first_name_is_fabricated( string $name, string $email ): bool {
+    $name = trim( $name );
+    if ( $name === '' || strcasecmp( $name, 'there' ) === 0 ) {
+        return $name !== '';
+    }
+    $local = strstr( $email, '@', true );
+    if ( ! is_string( $local ) || $local === '' ) {
+        return false;
+    }
+    $norm = static function ( string $value ): string {
+        return (string) preg_replace( '/[^a-z0-9]+/', '', strtolower( $value ) );
+    };
+    $normalized_name  = $norm( $name );
+    $normalized_local = $norm( $local );
+    return $normalized_name !== '' && $normalized_name === $normalized_local;
+}
+
+/**
  * Normalize demo contact fields for GHL webhook payloads.
  *
  * @param array<string, mixed> $params Request params.
@@ -451,6 +472,11 @@ function jcp_demo_ghl_normalize_contact_params( array $params ): array {
     $first_name      = isset( $params['first_name'] ) ? trim( (string) $params['first_name'] ) : '';
     $last_name       = isset( $params['last_name'] ) ? trim( (string) $params['last_name'] ) : '';
     $email           = isset( $params['email'] ) ? trim( (string) $params['email'] ) : '';
+    // Never fabricate First Name from the email local-part, and never send a blank
+    // First Name (an empty value can wipe a name already stored in HighLevel).
+    if ( $first_name === '' || jcp_demo_first_name_is_fabricated( $first_name, $email ) ) {
+        $first_name = '';
+    }
     $phone           = isset( $params['phone'] ) ? trim( (string) $params['phone'] ) : '';
     $company         = isset( $params['company'] ) ? trim( (string) $params['company'] ) : '';
     $business_raw    = isset( $params['business_type'] ) ? trim( (string) $params['business_type'] ) : '';
@@ -728,6 +754,15 @@ function jcp_demo_ghl_build_webhook_body( string $event, array $params, array $t
     }
     if ( $is_qa && defined( 'JCP_GHL_KEY_IS_QA' ) ) {
         $scalar[ JCP_GHL_KEY_IS_QA ] = 'true';
+    }
+
+    // Omit empty names. http_build_query would send them as blank and HighLevel
+    // would overwrite a real first name with nothing.
+    if ( $contact['first_name'] === '' ) {
+        unset( $scalar[ JCP_GHL_KEY_FIRST_NAME ] );
+    }
+    if ( $contact['last_name'] === '' ) {
+        unset( $scalar[ JCP_GHL_KEY_LAST_NAME ] );
     }
 
     // When present, GHL workflows should Find/Update this contact instead of creating a duplicate.
@@ -1143,20 +1178,14 @@ add_action( 'after_switch_theme', 'jcp_demo_lead_queue_schedule_cron' );
  * @return \WP_REST_Response
  */
 function jcp_core_demo_survey_submit_handler( \WP_REST_Request $request ): \WP_REST_Response {
-    $first_name = $request->get_param( 'first_name' );
-    $email      = $request->get_param( 'email' );
+    $first_name = trim( (string) $request->get_param( 'first_name' ) );
+    $email      = trim( (string) $request->get_param( 'email' ) );
 
-    if ( empty( trim( (string) $first_name ) ) || empty( trim( (string) $email ) ) ) {
-        if ( empty( trim( (string) $email ) ) ) {
-            return new \WP_REST_Response(
-                [ 'success' => false, 'message' => __( 'Work email is required.', 'jcp-core' ) ],
-                400
-            );
-        }
-        if ( empty( trim( (string) $first_name ) ) ) {
-            $local      = sanitize_text_field( (string) strstr( (string) $email, '@', true ) );
-            $first_name = $local !== '' ? $local : 'there';
-        }
+    if ( $email === '' || ! is_email( $email ) ) {
+        return new \WP_REST_Response(
+            [ 'success' => false, 'message' => __( 'Work email is required.', 'jcp-core' ) ],
+            400
+        );
     }
 
     $params = jcp_demo_ghl_merge_attribution_from_request(
@@ -1496,10 +1525,6 @@ function jcp_core_demo_viewed_submit_handler( \WP_REST_Request $request ): \WP_R
             [ 'success' => false, 'message' => __( 'Work email is required.', 'jcp-core' ) ],
             400
         );
-    }
-    if ( $first_name === '' ) {
-        $local      = sanitize_text_field( (string) strstr( $email, '@', true ) );
-        $first_name = $local !== '' ? $local : 'there';
     }
 
     $params = jcp_demo_ghl_merge_attribution_from_request(

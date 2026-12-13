@@ -324,6 +324,7 @@ function jcp_proof_gap_workflow_options(): array {
 	return [
 		'housecall_pro'           => __( 'Housecall Pro', 'jcp-core' ),
 		'companycam'              => __( 'CompanyCam', 'jcp-core' ),
+		'jobber'                  => __( 'Jobber', 'jcp-core' ),
 		'other_crm'               => __( 'Another CRM / field app', 'jcp-core' ),
 		'phones_camera_roll'      => __( 'Phones / camera roll', 'jcp-core' ),
 		'group_text_shared_folder'=> __( 'Group text / shared folder', 'jcp-core' ),

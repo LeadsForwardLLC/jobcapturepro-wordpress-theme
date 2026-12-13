@@ -526,6 +526,10 @@ function jcp_trial_posthog_signup_bridge_handler( WP_REST_Request $request ): WP
 	$attr = jcp_trial_normalize_surface_attr( $attr );
 	$attr = array_merge( $attr, jcp_trial_cookies_from_lead_by_ph_id( (string) $attr['ph_distinct_id'] ) );
 	$attr['attribution_bridge'] = 'posthog_signup_completed';
+	if ( function_exists( 'jcp_email_is_internal_or_test' ) && jcp_email_is_internal_or_test( $email, $attr ) ) {
+		$attr['is_qa']       = 'true';
+		$attr['is_internal'] = 'true';
+	}
 	if ( $url !== '' ) {
 		$attr['onboarding_url'] = $url;
 	}
@@ -1375,7 +1379,9 @@ function jcp_trial_deliver_side_effects( object $row, string $channel = 'both' )
 			[ $trial, $attr ] = jcp_trial_row_trial_and_attr( $row );
 
 			// P0: re-check QA immediately before every Meta send (incl. delayed/retry).
-			if ( jcp_trial_is_qa_attr( $attr ) || jcp_trial_is_qa_attr( $trial ) ) {
+			// Mailinator / internal addresses are QA even when the ad params are clean.
+			$email_qa = [ 'email' => (string) ( $row->email_norm ?? ( $trial['email'] ?? '' ) ) ];
+			if ( jcp_trial_is_qa_attr( $attr ) || jcp_trial_is_qa_attr( $trial ) || jcp_trial_is_qa_attr( $email_qa ) ) {
 				jcp_trial_update_conversion( (int) $row->id, [ 'meta_status' => 'skipped_qa' ] );
 				$row->meta_status = 'skipped_qa';
 			} else {

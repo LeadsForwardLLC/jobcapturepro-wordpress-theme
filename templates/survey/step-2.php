@@ -20,11 +20,23 @@
     </div>
     <h1 class="survey-title"><?php esc_html_e( 'Personalize your demo', 'jcp-core' ); ?></h1>
     <p class="survey-subtitle">
-      <?php esc_html_e( 'Add your business name and we’ll use it throughout the demo.', 'jcp-core' ); ?>
+      <?php esc_html_e( 'Add your name and business name and we’ll use them throughout the demo.', 'jcp-core' ); ?>
     </p>
   </div>
 
   <form class="survey-form survey-form--personalize" autocomplete="on" onsubmit="return false;">
+    <div class="survey-field">
+      <label for="firstName"><?php esc_html_e( 'First name', 'jcp-core' ); ?> <span class="survey-optional"><?php esc_html_e( '(optional)', 'jcp-core' ); ?></span></label>
+      <input
+        id="firstName"
+        type="text"
+        class="survey-input"
+        name="given-name"
+        placeholder="<?php esc_attr_e( 'First name', 'jcp-core' ); ?>"
+        autocomplete="given-name"
+        maxlength="80"
+      />
+    </div>
     <div class="survey-field">
       <label for="businessName"><?php esc_html_e( 'Business name', 'jcp-core' ); ?></label>
       <input

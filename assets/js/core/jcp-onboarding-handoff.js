@@ -92,11 +92,83 @@
     }
   };
 
+  const LATEST_OPTIN_KEY = 'jcp_latest_optin';
+
+  const readLatestOptIn = () => {
+    try {
+      const raw = window.sessionStorage && window.sessionStorage.getItem(LATEST_OPTIN_KEY);
+      const obj = raw ? safeJson(raw) : null;
+      return obj && typeof obj === 'object' && obj.email ? obj : null;
+    } catch (e) {
+      return null;
+    }
+  };
+
   const readDemoUser = () => {
     if (typeof window === 'undefined') return null;
     const raw = window.localStorage ? window.localStorage.getItem('demoUser') : null;
-    const obj = raw ? safeJson(raw) : null;
-    return obj && typeof obj === 'object' ? obj : null;
+    const stored = raw ? safeJson(raw) : null;
+    const latest = readLatestOptIn();
+    if (!latest) return stored && typeof stored === 'object' ? stored : null;
+    const storedAt = stored && Number(stored.optedInAt) ? Number(stored.optedInAt) : 0;
+    const latestAt = Number(latest.optedInAt) || 0;
+    if (!stored || latestAt >= storedAt) {
+      return Object.assign({}, stored && typeof stored === 'object' ? stored : {}, {
+        email: String(latest.email || '').trim(),
+        firstName: latest.firstName || '',
+        lastName: latest.lastName || (stored && stored.lastName) || '',
+        optedInAt: latestAt || Date.now(),
+      });
+    }
+    return stored;
+  };
+
+  /**
+   * Newest opt-in wins over an older demoUser email (contractor-demo after /demo).
+   * Writes localStorage, this-tab sessionStorage, and the cross-subdomain prefill cookie.
+   */
+  const rememberOptIn = (user) => {
+    if (!user || !user.email) return;
+    const email = String(user.email).trim();
+    if (!email || email.indexOf('@') === -1) return;
+    const record = {
+      email: email,
+      firstName: String(user.firstName || '').trim(),
+      lastName: String(user.lastName || '').trim(),
+      businessName: String(user.businessName || '').trim(),
+      niche: String(user.niche || '').trim(),
+      phone: String(user.phone || '').trim(),
+      optedInAt: Number(user.optedInAt) || Date.now(),
+      source: String(user.source || ''),
+    };
+    try {
+      const prevRaw = window.localStorage && window.localStorage.getItem('demoUser');
+      const prev = prevRaw ? safeJson(prevRaw) : {};
+      const next = Object.assign({}, prev && typeof prev === 'object' ? prev : {}, record);
+      next.email = record.email;
+      next.optedInAt = record.optedInAt;
+      if (record.firstName) next.firstName = record.firstName;
+      else delete next.firstName;
+      window.localStorage.setItem('demoUser', JSON.stringify(next));
+    } catch (e) {}
+    try {
+      window.sessionStorage.setItem(LATEST_OPTIN_KEY, JSON.stringify(record));
+    } catch (e2) {}
+    try {
+      let payload = { v: 1, email: record.email, opted_in_at: record.optedInAt };
+      const existing = document.cookie.match(/(?:^|; )jcp_pg_prefill=([^;]*)/);
+      if (existing && existing[1]) {
+        const parsed = safeJson(decodeURIComponent(existing[1]));
+        if (parsed && typeof parsed === 'object') payload = Object.assign({}, parsed, payload);
+      }
+      if (record.firstName) payload.first_name = record.firstName;
+      else delete payload.first_name;
+      if (record.niche) payload.business_type = record.niche;
+      document.cookie =
+        'jcp_pg_prefill=' +
+        encodeURIComponent(JSON.stringify(payload)) +
+        '; path=/; domain=.jobcapturepro.com; max-age=604800; SameSite=Lax; Secure';
+    } catch (e3) {}
   };
 
   const readDemoSession = () => {
@@ -465,5 +537,7 @@
     decorateHref,
     buildHandoffParams,
     readAttribution,
+    rememberOptIn,
+    readDemoUser,
   };
 })();

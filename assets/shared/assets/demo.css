@@ -7006,6 +7006,22 @@ body.jcp-desktop-guided #edit-screen.active .content-area {
   -webkit-overflow-scrolling: touch;
 }
 
+/* Create Check-In sits under the photo grid. Scroll it inside the phone. */
+body.jcp-desktop-guided #new-screen.active,
+body.jcp-guided-demo #new-screen.active {
+  min-height: 0;
+  overflow: hidden;
+}
+
+body.jcp-desktop-guided #new-screen.active .content-area,
+body.jcp-guided-demo #new-screen.active .content-area {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-bottom: 28px;
+}
+
 body.jcp-review-modal-open .mobile-stepper,
 body.jcp-review-modal-open .mobile-demo-shell,
 body.jcp-review-modal-open .guided-coach-backdrop,
