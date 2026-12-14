@@ -1017,7 +1017,9 @@
     }
   };
 
-  /** Enrich the same contact after optional personalization (no duplicate Meta Lead). */
+  const demoOptInSentKey = (email) => 'jcp_demo_optin_sent_' + String(email || '').trim().toLowerCase();
+
+  /** Enrich the same contact after optional personalization (no second demo-opt-in task). */
   const enrichDemoContact = async (fields) => {
     const restUrl = (typeof window.JCP_DEMO_SURVEY !== 'undefined' && window.JCP_DEMO_SURVEY.rest_url) || `${baseUrl}/wp-json/jcp/v1/demo-survey-submit`;
     const firstName = (fields && fields.first_name) || getValue('firstName') || deriveFirstName();
@@ -1027,7 +1029,6 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            event: 'demo-opt-in',
             first_name: firstName,
             last_name: getValue('lastName'),
             email: getValue('email'),
@@ -1037,6 +1038,7 @@
             referral_source: getReferralSourceValue(),
             ...buildDemoLeadExtras(),
             ...(fields || {}),
+            event: 'demo-company-enrich',
             first_name: firstName,
           }),
         }),
@@ -1162,14 +1164,23 @@
     }
   };
 
-  // Submit opt-in on gate unlock — sends contact + attribution to Demo Survey webhook (Event=demo-opt-in).
+  // Submit opt-in on gate unlock — one demo-opt-in webhook per email per browser session.
   const submitDemoOptIn = async () => {
     const goals = Array.from(goalsWrap?.querySelectorAll('input[type="checkbox"]:checked') || [])
       .map((input) => input.value);
     const restUrl = (typeof window.JCP_DEMO_SURVEY !== 'undefined' && window.JCP_DEMO_SURVEY.rest_url) || `${baseUrl}/wp-json/jcp/v1/demo-survey-submit`;
+    const email = getValue('email');
     pushDemoOptInDataLayer();
-    identifyLead(getValue('email'));
+    identifyLead(email);
     const firstName = getValue('firstName');
+    let alreadySent = false;
+    try {
+      alreadySent = sessionStorage.getItem(demoOptInSentKey(email)) === '1';
+    } catch (eSent) {}
+    if (alreadySent) return;
+    try {
+      sessionStorage.setItem(demoOptInSentKey(email), '1');
+    } catch (eMark) {}
     try {
       await Promise.race([
         fetch(restUrl, {

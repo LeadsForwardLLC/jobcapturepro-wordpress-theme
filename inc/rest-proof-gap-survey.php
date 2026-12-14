@@ -273,6 +273,11 @@ function jcp_proof_gap_request_is_qa( array $params ): bool {
  */
 function jcp_proof_gap_build_webhook_body( array $params, array $survey ): string {
 	$email = isset( $params['email'] ) ? trim( (string) $params['email'] ) : '';
+	// Abandoned surveys have no email. Do not emit proof-gap-lead at all — an
+	// empty Email still creates a HighLevel contact named only by an id.
+	if ( $email === '' || ! is_email( $email ) ) {
+		return '';
+	}
 	// Only pass through an explicit first name — never invent one from the email.
 	$first_name = isset( $params['first_name'] ) ? trim( (string) $params['first_name'] ) : '';
 	$last_name  = isset( $params['last_name'] ) ? trim( (string) $params['last_name'] ) : '';
@@ -334,6 +339,9 @@ function jcp_proof_gap_build_webhook_body( array $params, array $survey ): strin
 		JCP_GHL_KEY_REFERRER     => $referrer,
 	];
 
+	if ( defined( 'JCP_GHL_KEY_CANONICAL_EMAIL' ) ) {
+		$scalar[ JCP_GHL_KEY_CANONICAL_EMAIL ] = $email;
+	}
 	if ( defined( 'JCP_GHL_KEY_ACQUISITION_SOURCE' ) ) {
 		$scalar[ JCP_GHL_KEY_ACQUISITION_SOURCE ] = $acq_source;
 	}
@@ -616,6 +624,7 @@ function jcp_proof_gap_survey_submit_handler( WP_REST_Request $request ): WP_RES
 
 	// Force Proof Gap semantics regardless of client.
 	$params['event']          = JCP_PROOF_GAP_GHL_EVENT;
+	$params['email']          = $email; // Keep the validated address; never send a lead without it.
 	$params['first_name']     = ''; // Re-assert after merge — never invent a name.
 	$params['funnel_surface'] = 'proof_gap_survey';
 	$params['landing_page']   = ! empty( $params['landing_page'] ) ? $params['landing_page'] : home_url( '/proof-gap/' );
@@ -703,6 +712,16 @@ function jcp_proof_gap_survey_submit_handler( WP_REST_Request $request ): WP_RES
 		'potentially_unused_percent'  => $unused_pct_param,
 	];
 	$body_string = jcp_proof_gap_build_webhook_body( $params, $survey_fields );
+	if ( $body_string === '' ) {
+		return new WP_REST_Response(
+			[
+				'success'  => false,
+				'captured' => false,
+				'message'  => __( 'Work email is required.', 'jcp-core' ),
+			],
+			400
+		);
+	}
 
 	if ( defined( 'JCP_GHL_KEY_EVENT_ID' ) && $event_id !== '' ) {
 		$body_string .= '&' . rawurlencode( JCP_GHL_KEY_EVENT_ID ) . '=' . rawurlencode( $event_id );

@@ -1171,6 +1171,58 @@ add_action( 'after_switch_theme', 'jcp_demo_lead_queue_maybe_create_table' );
 add_action( 'after_switch_theme', 'jcp_demo_lead_queue_schedule_cron' );
 
 /**
+ * True when this email already has a demo-opt-in queued or delivered for the same session.
+ *
+ * A second gate submit, or the name/business step, must not open another HighLevel task.
+ * Without a session id, only a same-email opt-in from the last 30 minutes counts.
+ *
+ * @param string $email      Validated email.
+ * @param string $session_id Survey session id, possibly empty.
+ */
+function jcp_demo_lead_opt_in_already_queued( string $email, string $session_id ): bool {
+	global $wpdb;
+	jcp_demo_lead_queue_maybe_create_table();
+	$table      = $wpdb->prefix . JCP_DEMO_LEAD_QUEUE_TABLE;
+	$email      = sanitize_email( $email );
+	$session_id = sanitize_text_field( $session_id );
+	if ( ! is_email( $email ) ) {
+		return false;
+	}
+
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$rows = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT payload, created_at FROM `$table` WHERE email = %s AND event_name = %s AND status IN ('pending','delivered') ORDER BY id DESC LIMIT 8",
+			$email,
+			'demo-opt-in'
+		)
+	);
+	if ( ! is_array( $rows ) || $rows === [] ) {
+		return false;
+	}
+
+	if ( $session_id === '' ) {
+		$cutoff = current_time( 'timestamp' ) - ( 30 * MINUTE_IN_SECONDS );
+		foreach ( $rows as $row ) {
+			$created = isset( $row->created_at ) ? strtotime( (string) $row->created_at ) : false;
+			if ( $created !== false && $created >= $cutoff ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	$needle = 'survey_session_id=' . rawurlencode( $session_id );
+	foreach ( $rows as $row ) {
+		$payload = isset( $row->payload ) ? (string) $row->payload : '';
+		if ( $payload !== '' && str_contains( $payload, $needle ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
  * Handle Demo Survey form POST: persist lead, attempt GHL, queue retry on failure.
  * Soft-continue UX is client-side; this endpoint never silently discards a valid lead.
  *
@@ -1230,6 +1282,26 @@ function jcp_core_demo_survey_submit_handler( \WP_REST_Request $request ): \WP_R
                 'lead_id'         => $lead_id,
                 'event_id'        => $event_id,
                 'webhook_payload' => $payload_preview,
+            ],
+            200
+        );
+    }
+
+    $opt_in_event = isset( $params['event'] ) ? sanitize_text_field( (string) $params['event'] ) : 'demo-opt-in';
+    $allowed_opt  = jcp_demo_survey_allowed_events();
+    if ( ! isset( $allowed_opt[ $opt_in_event ] ) ) {
+        $opt_in_event = 'demo-opt-in';
+    }
+    $opt_in_session = isset( $params['survey_session_id'] ) ? sanitize_text_field( (string) $params['survey_session_id'] ) : '';
+    if ( $opt_in_event === 'demo-opt-in' && jcp_demo_lead_opt_in_already_queued( $email, $opt_in_session ) ) {
+        return new \WP_REST_Response(
+            [
+                'success'   => true,
+                'captured'  => true,
+                'delivered' => false,
+                'queued'    => false,
+                'deduped'   => true,
+                'event_id'  => $event_id,
             ],
             200
         );
