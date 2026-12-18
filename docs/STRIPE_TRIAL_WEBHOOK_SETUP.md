@@ -51,7 +51,7 @@ Proof Sprint does not collect email on the marketing site. After Stripe creates 
 **PostHog CDP destination** (Data pipelines → Destinations → HTTP Webhook):
 
 - Filter: event `signup_completed`
-- **Preferred URL (outside SiteGround WAF):** `https://app.jobcapturepro.com/api/webhooks/posthog-signup-bridge`  
+- **Preferred URL (outside SiteGround WAF):** `https://api.jobcapturepro.com/v1/webhooks/posthog-signup-bridge`  
   App relays to WordPress with the same secret. PostHog AWS IPs are SiteGround-captcha'd on `jobcapturepro.com` (HTTP 202 + `sgcaptcha`) including `/jcp-signup-bridge.php` and `index.php?rest_route=…`.
 - Legacy WP URLs (only after SiteGround Anti-Bot exclusion):  
   `https://jobcapturepro.com/jcp-signup-bridge.php` or  
