@@ -272,7 +272,7 @@ Added with the two-path funnels. These events are diagnostic. None is a primary 
 
 | Event | Meaning | Properties | Meta | Primary? |
 |-------|---------|------------|------|----------|
-| `paid_landing_viewed` (reuse) | New surfaces `start`, `free_app`, `connect`. Not fired on `/get-app/`. | `surface`, `device`, `platform`, `free_tier_live`, UTMs | none | No |
+| `paid_landing_viewed` (reuse) | New surfaces `start`, `free_app`, `connect`, and `free` (the `/free/` landing page, added Dec 21, 2026; its trial links use `source=free_landing`). Not fired on `/get-app/`. | `surface`, `device`, `platform`, `free_tier_live`, UTMs | none | No |
 | `path_selected` | Visitor chose the app path or the integration path | `path`, `platform`, `surface`, `device`, `free_tier_live` | none | No |
 | `app_store_clicked` | Store badge or button clicked | `store`, `surface`, `placement`, `device`, `free_tier_live` | optional `dataLayer` `AppStoreClick` (diagnostic only) | No |
 | `app_redirect` | `/get-app/` sent the visitor to a store | `store`, `src`, `device`, `free_tier_live` | none | No |

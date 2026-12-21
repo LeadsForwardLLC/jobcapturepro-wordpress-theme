@@ -175,7 +175,7 @@
   }
 
   showPlatform();
-  if (surface === 'start' || surface === 'free_app' || surface === 'connect') {
+  if (surface === 'start' || surface === 'free_app' || surface === 'connect' || surface === 'free') {
     capture('paid_landing_viewed', { platform: platformFromQuery() });
   }
   maybeRedirect();
