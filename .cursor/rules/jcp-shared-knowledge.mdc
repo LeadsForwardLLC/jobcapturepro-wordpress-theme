@@ -1,0 +1,13 @@
+---
+description: Read the shared JCP knowledge and design rules before building pages; theme-only scope; main deploys production
+alwaysApply: true
+---
+
+# JobCapturePro theme: shared rules
+
+- **Merging or pushing to `main` deploys the live site.** Treat it as a production release.
+- **Scope:** only files in this theme. Never WP Admin, `wp-config.php`, plugins or other repos. If a task needs those, list it under "Needs a human" and stop.
+- **Read first:** the full rules are in `.claude/CLAUDE.md` in this repo. Strategy, copy and design rules live in the private repo `LeadsForwardLLC/jcp-knowledge`, especially `briefs/11_WEBSITE_DESIGN_LANGUAGE.md` and `strategy/07_CURRENT_STATE_AND_DECISIONS.md`. If you can't open them, ask for them; don't guess.
+- **Design before code:** build only pages whose design Trevor approved on the design canvas (links in `jcp-knowledge/briefs/LIVING_DOCS.md`). Match the homepage and `/proof-sprint/`; reuse `css/base.css` tokens and existing assets.
+- **Buttons on trimmed pages:** proof-sprint and two-path pages don't load `components.css`, so use `ps-btn-xl` or page CSS for buttons.
+- **Claims:** no ranking guarantees, invented numbers or fake testimonials.
