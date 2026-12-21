@@ -10,7 +10,7 @@
 
 // ==================== 1. DEFINE CONSTANTS ====================
 if ( ! defined( 'JCP_API_URL' ) ) {
-	define( 'JCP_API_URL', 'https://app.jobcapturepro.com/api/companies' );
+	define( 'JCP_API_URL', 'https://api.jobcapturepro.com/v1/companies' );
 }
 
 // Token: define JCP_API_TOKEN in wp-config.php, or set option jcp_core_api_token, or use filter jcp_core_api_token (e.g. from Firebase plugin).
@@ -130,7 +130,7 @@ function jcp_fetch_companies( bool $force_refresh = false ): array {
 	}
 
 	$response = wp_remote_get(
-		defined( 'JCP_API_URL' ) ? JCP_API_URL : 'https://app.jobcapturepro.com/api/companies',
+		defined( 'JCP_API_URL' ) ? JCP_API_URL : 'https://api.jobcapturepro.com/v1/companies',
 		[
 			'headers' => [
 				'Authorization' => 'Bearer ' . $token,

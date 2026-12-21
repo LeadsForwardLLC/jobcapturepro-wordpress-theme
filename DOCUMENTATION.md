@@ -827,7 +827,7 @@ Located in `inc/template-routes.php`:
 
 ### JCP Companies CPT & API Sync
 
-The theme includes the **JCP Companies** custom post type and sync with the JobCapture Pro API (`https://app.jobcapturepro.com/api/companies`). This replaces the former Code Snippets “Companies Directory” snippet; do not run that snippet and the theme together or the CPT will register twice and break the site.
+The theme includes the **JCP Companies** custom post type and sync with the JobCapture Pro API (`https://api.jobcapturepro.com/v1/companies`). This replaces the former Code Snippets “Companies Directory” snippet; do not run that snippet and the theme together or the CPT will register twice and break the site.
 
 **What it does (same as the original snippet):**
 - Registers the `jcp_company` post type (menu: **JCP Companies**).
