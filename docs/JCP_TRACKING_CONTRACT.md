@@ -263,3 +263,27 @@ Pinned dashboard: [Marketing Acquisition](https://us.posthog.com/project/593169/
 - 2026-09-27: Marketing-owned Stripe webhook is the authoritative `trial_started` / Meta `StartTrial` path (no app code required).
 - 2026-09-27: Approach A — snake_case PostHog only; demo dual-emit; Marketing Acquisition dashboard + governed Actions.
 - Update this file when Meta CAPI mappings or Stripe qualification rules change.
+
+---
+
+## Two-path pages (`/start/`, `/free-app/`, `/get-app/`, `/connect/`)
+
+Added with the two-path funnels. These events are diagnostic. None is a primary conversion. Do not fire Meta Lead or StartTrial from these pages.
+
+| Event | Meaning | Properties | Meta | Primary? |
+|-------|---------|------------|------|----------|
+| `paid_landing_viewed` (reuse) | New surfaces `start`, `free_app`, `connect`. Not fired on `/get-app/`. | `surface`, `device`, `platform`, `free_tier_live`, UTMs | none | No |
+| `path_selected` | Visitor chose the app path or the integration path | `path`, `platform`, `surface`, `device`, `free_tier_live` | none | No |
+| `app_store_clicked` | Store badge or button clicked | `store`, `surface`, `placement`, `device`, `free_tier_live` | optional `dataLayer` `AppStoreClick` (diagnostic only) | No |
+| `app_redirect` | `/get-app/` sent the visitor to a store | `store`, `src`, `device`, `free_tier_live` | none | No |
+| `integration_interest_clicked` | Action on `/connect/` | `platform`, `action` (`trial`, `booking`, `share`, `copy_link`), `device`, `free_tier_live` | none | No |
+
+`trial_cta_clicked` on `/connect/` keeps its existing meaning. `source` is `two_path_connect`. It is still intent only.
+
+Notes:
+
+- A free-tier signup creates no Stripe trial, so it will never produce `trial_started` or Meta `StartTrial`. Once the app ships the free tier, app-side events (free account created, first Check-In published) are needed for ad optimization. That work is in the app, outside this theme.
+- Store clicks are intent only. Installs come from App Store Connect and Google Play.
+- `free_tier_live` is false until `JCP_FREE_APP_TIER_LIVE` is turned on.
+- QA traffic (`jcp_qa=1`, `utm_source=qa`) is excluded the same way as the existing marketing capture helper.
+
